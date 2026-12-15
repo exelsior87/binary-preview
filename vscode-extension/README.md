@@ -1,7 +1,7 @@
 # Binary Preview for VS Code
 
-Binary Preview adds hover information for numeric literals and binary file paths
-in C, C++, Rust, and Python source files.
+Binary Preview adds hover information for numeric literals and file paths in C,
+C++, Rust, and Python source files.
 
 ![Binary Preview hover demo](https://raw.githubusercontent.com/exelsior87/binary-preview/main/assets/binary-preview-demo.gif)
 
@@ -9,14 +9,27 @@ in C, C++, Rust, and Python source files.
 
 - Decimal, hexadecimal (`0x`), and binary (`0b`) integer literals
 - Decimal floating-point and scientific notation
-- Binary file paths in quoted and unquoted source text
+- File paths in quoted and unquoted source text
+- Full Markdown previews and CSV previews with row and column counts
 - PE, ELF, Mach-O, Universal Mach-O, and archive summaries
 - Firmware memory usage by region for ARM ELF32 with a GNU linker map
-- File size and a hex dump of the first 64 bytes
+- File size and a hex dump of the first 64 bytes for binary files
 
-Hover over a supported numeric literal or a binary file path to see its
-analysis. Relative paths are checked from the source file's directory first,
-then from its workspace folder.
+Hover over a supported numeric literal or a file path to see its preview.
+Relative paths are checked from the source file's directory first, then from its
+workspace folder.
+
+## Markdown and CSV previews
+
+In a C, C++, Rust, or Python source file, hover over a path such as `README.md`
+or `data/results.csv`. If the path contains spaces, enclose it in double quotes,
+as in `"data/test results.csv"`.
+
+- **Markdown (`.md`)** shows the full document.
+- **CSV (`.csv`)** shows the header, the first 10 data rows, and the total row
+  and column counts. The row count excludes the header. For files with more
+  than nine columns, the preview shows the first four and last four columns
+  with `...` in the middle.
 
 ## Firmware memory explorer
 

@@ -1,8 +1,8 @@
 # Binary Preview
 
 Binary Preview is a language server and a set of editor extensions that show
-useful information when hovering over numeric literals and binary file paths in
-source code.
+useful information when hovering over numeric literals and file paths in source
+code.
 
 ![Binary Preview hover demo](assets/binary-preview-demo.gif)
 
@@ -11,13 +11,29 @@ source code.
 - C, C++, Rust, and Python source files
 - Decimal, hexadecimal (`0x`), and binary (`0b`) integer literals
 - Decimal floating-point and scientific notation
-- Binary file paths in quoted and unquoted source text
+- File paths in quoted and unquoted source text
+- Full Markdown previews and CSV previews with row and column counts
 - PE, ELF, Mach-O, Universal Mach-O, and archive summaries
 - Firmware memory usage by region for ARM ELF32 with a GNU linker map
-- File size and a hex dump of the first 64 bytes
+- File size and a hex dump of the first 64 bytes for binary files
 
 Relative paths are checked from the source file's directory first, then from
 the Zed worktree when available, and finally from the LSP workspace folder.
+
+## Markdown and CSV previews
+
+In a C, C++, Rust, or Python source file, hover over a path such as `README.md`
+or `data/results.csv`. If the path contains spaces, enclose it in double quotes,
+as in `"data/test results.csv"`.
+
+- **Markdown (`.md`)** shows the full document.
+- **CSV (`.csv`)** shows the header, the first 10 data rows, and the total row
+  and column counts. If the file has more than nine columns, the preview shows
+  the first four and last four columns with `...` in the middle.
+
+The CSV row count excludes the header. If records have different widths, the
+column count is the maximum number of fields in any record, including the
+header. The language server scans the file to compute these totals.
 
 ## Firmware memory explorer
 

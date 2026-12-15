@@ -1,7 +1,7 @@
 # Binary Preview for Zed
 
-Binary Preview adds hover information for numeric literals and binary file paths
-in C, C++, Rust, and Python source files.
+Binary Preview adds hover information for numeric literals and file paths in C,
+C++, Rust, and Python source files.
 
 ![Binary Preview hover demo](https://raw.githubusercontent.com/exelsior87/binary-preview/main/assets/binary-preview-demo.gif)
 
@@ -11,11 +11,10 @@ The original goal was to open executables and libraries in a dedicated binary
 editor view. The Zed extension API used by this project does not expose an API
 for extensions to create arbitrary custom editor views or GUI panels.
 
-Binary Preview therefore provides the analysis through the Language Server
-Protocol. Instead of opening the binary directly, hover over a binary file path
-in a supported source file. The server resolves the path and returns the file
-size, header hex dump, and format-specific metadata as Markdown hover content.
-Numeric literals are decoded through the same mechanism.
+Binary Preview provides these previews through the Language Server Protocol.
+When you hover over a file path in a supported source file, the server resolves
+the path and returns the preview for that file type. Numeric literals are
+decoded through the same mechanism.
 
 The binary parsing logic lives in the standalone `binary-preview-lsp` server,
 so it can be reused by Zed and other LSP-capable editors. A dedicated binary
@@ -25,13 +24,26 @@ view can be added later if the extension API provides the necessary UI support.
 
 - Decimal, hexadecimal (`0x`), and binary (`0b`) integer literals
 - Decimal floating-point and scientific notation
-- Binary file paths in quoted and unquoted source text
+- File paths in quoted and unquoted source text
+- Full Markdown previews and CSV previews with row and column counts
 - PE, ELF, Mach-O, Universal Mach-O, and archive summaries
 - Firmware memory usage by region for ARM ELF32 with a GNU linker map
-- File size and a hex dump of the first 64 bytes
+- File size and a hex dump of the first 64 bytes for binary files
 
 Relative paths are checked from the source file's directory first, then from
 the Zed worktree, and finally from the LSP workspace folder.
+
+## Markdown and CSV previews
+
+In a C, C++, Rust, or Python source file, hover over a path such as `README.md`
+or `data/results.csv`. If the path contains spaces, enclose it in double quotes,
+as in `"data/test results.csv"`.
+
+- **Markdown (`.md`)** shows the full document.
+- **CSV (`.csv`)** shows the header, the first 10 data rows, and the total row
+  and column counts. The row count excludes the header. For files with more
+  than nine columns, the preview shows the first four and last four columns
+  with `...` in the middle.
 
 ## Firmware memory explorer
 
