@@ -10,6 +10,7 @@ pub fn create(
     text: &str,
     uri: &Url,
     position: Position,
+    zed_worktree_root: Option<&Path>,
     workspace_roots: &[PathBuf],
 ) -> Option<Hover> {
     let line = text.lines().nth(position.line as usize)?;
@@ -23,7 +24,7 @@ pub fn create(
 
     let raw_path = extract_path(line, byte_idx)?;
     let source_path = uri.to_file_path().ok()?;
-    let binary_path = resolve_path(&source_path, raw_path, workspace_roots)?;
+    let binary_path = resolve_path(&source_path, raw_path, zed_worktree_root, workspace_roots)?;
 
     let file_size = std::fs::metadata(&binary_path).ok()?.len();
     if let Some(map_summary) = binary::inspect_linker_map(&binary_path) {
@@ -338,6 +339,7 @@ fn looks_like_path(token: &str) -> bool {
 fn resolve_path(
     source_file: &Path,
     raw_path: &str,
+    zed_worktree_root: Option<&Path>,
     workspace_roots: &[PathBuf],
 ) -> Option<PathBuf> {
     let path = Path::new(raw_path);
@@ -348,6 +350,13 @@ fn resolve_path(
     let source_relative = source_file.parent()?.join(path);
     if source_relative.is_file() {
         return Some(source_relative);
+    }
+
+    if let Some(root) = zed_worktree_root.filter(|root| source_file.starts_with(root)) {
+        let worktree_relative = root.join(path);
+        if worktree_relative.is_file() {
+            return Some(worktree_relative);
+        }
     }
 
     let root = workspace_roots

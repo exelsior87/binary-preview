@@ -8,6 +8,7 @@ use crate::hover;
 struct Backend {
     client: Client,
     documents: Arc<RwLock<HashMap<Url, String>>>,
+    zed_worktree_root: Option<PathBuf>,
     workspace_roots: RwLock<Vec<PathBuf>>,
 }
 
@@ -113,7 +114,13 @@ impl LanguageServer for Backend {
         let Some(text) = documents.get(&uri) else {
             return Ok(None);
         };
-        Ok(hover::create(text, &uri, position, &roots))
+        Ok(hover::create(
+            text,
+            &uri,
+            position,
+            self.zed_worktree_root.as_deref(),
+            &roots,
+        ))
     }
 }
 
@@ -123,6 +130,9 @@ pub async fn run() {
     let (service, socket) = LspService::new(|client| Backend {
         client,
         documents: Arc::new(RwLock::new(HashMap::new())),
+        zed_worktree_root: std::env::var_os("BINARY_PREVIEW_ZED_WORKTREE_ROOT")
+            .map(PathBuf::from)
+            .filter(|root| root.is_absolute()),
         workspace_roots: RwLock::new(Vec::new()),
     });
     Server::new(stdin, stdout, socket).serve(service).await;
