@@ -27,12 +27,12 @@ jobs:
             source: binary-preview-lsp/target/x86_64-pc-windows-msvc/release/binary-preview-lsp.exe
             asset: binary-preview-lsp-windows-x86_64.exe
           - name: macos-x86_64
-            runner: macos-14
+            runner: macos-15-intel
             target: x86_64-apple-darwin
             source: binary-preview-lsp/target/x86_64-apple-darwin/release/binary-preview-lsp
             asset: binary-preview-lsp-macos-x86_64
           - name: macos-aarch64
-            runner: macos-14
+            runner: macos-15
             target: aarch64-apple-darwin
             source: binary-preview-lsp/target/aarch64-apple-darwin/release/binary-preview-lsp
             asset: binary-preview-lsp-macos-aarch64
