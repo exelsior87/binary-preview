@@ -109,18 +109,30 @@ impl LanguageServer for Backend {
         let position_params = params.text_document_position_params;
         let uri = position_params.text_document.uri;
         let position = position_params.position;
-        let roots = self.workspace_roots.read().await;
-        let documents = self.documents.read().await;
-        let Some(text) = documents.get(&uri) else {
-            return Ok(None);
+        let target = {
+            let roots = self.workspace_roots.read().await;
+            let documents = self.documents.read().await;
+            let Some(text) = documents.get(&uri) else {
+                return Ok(None);
+            };
+            hover::resolve(
+                text,
+                &uri,
+                position,
+                self.zed_worktree_root.as_deref(),
+                &roots,
+            )
         };
-        Ok(hover::create(
-            text,
-            &uri,
-            position,
-            self.zed_worktree_root.as_deref(),
-            &roots,
-        ))
+
+        match target {
+            Some(hover::Target::Ready(hover)) => Ok(Some(hover)),
+            Some(hover::Target::File(path)) => {
+                tokio::task::spawn_blocking(move || hover::file_hover(&path))
+                    .await
+                    .map_err(|_| tower_lsp::jsonrpc::Error::internal_error())
+            }
+            None => Ok(None),
+        }
     }
 }
 

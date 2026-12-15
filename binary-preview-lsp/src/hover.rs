@@ -6,33 +6,49 @@ use tower_lsp::lsp_types::{Hover, HoverContents, MarkupContent, MarkupKind, Posi
 
 use crate::binary;
 
-pub fn create(
+mod csv_preview;
+
+pub enum Target {
+    Ready(Hover),
+    File(PathBuf),
+}
+
+pub fn resolve(
     text: &str,
     uri: &Url,
     position: Position,
     zed_worktree_root: Option<&Path>,
     workspace_roots: &[PathBuf],
-) -> Option<Hover> {
+) -> Option<Target> {
     let line = text.lines().nth(position.line as usize)?;
     let byte_idx = utf16_col_to_byte_idx(line, position.character)?;
 
     if let Some(token) = extract_numeric_literal(line, byte_idx) {
         if let Some(preview) = format_numeric_literal(token) {
-            return Some(markdown_hover(preview));
+            return Some(Target::Ready(markdown_hover(preview)));
         }
     }
 
     let raw_path = extract_path(line, byte_idx)?;
     let source_path = uri.to_file_path().ok()?;
-    let file_path = resolve_path(&source_path, raw_path, zed_worktree_root, workspace_roots)?;
+    resolve_path(&source_path, raw_path, zed_worktree_root, workspace_roots).map(Target::File)
+}
 
-    let file_size = std::fs::metadata(&file_path).ok()?.len();
-    if file_path
+pub fn file_hover(file_path: &Path) -> Option<Hover> {
+    let extension = file_path
         .extension()
-        .and_then(|extension| extension.to_str())
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
-    {
-        let content = match std::fs::read_to_string(&file_path) {
+        .and_then(|extension| extension.to_str());
+    if extension.is_some_and(|extension| extension.eq_ignore_ascii_case("csv")) {
+        let content = match File::open(file_path) {
+            Ok(file) => csv_preview::format(file)
+                .unwrap_or_else(|err| format!("Failed to read CSV file: {err}")),
+            Err(err) => format!("Failed to open CSV file: {err}"),
+        };
+        return Some(markdown_hover(content));
+    }
+
+    if extension.is_some_and(|extension| extension.eq_ignore_ascii_case("md")) {
+        let content = match std::fs::read_to_string(file_path) {
             Ok(text) if text.trim_start_matches('\u{feff}').trim().is_empty() => {
                 "_Empty Markdown file._".to_owned()
             }
@@ -47,7 +63,8 @@ pub fn create(
         return Some(markdown_hover(content));
     }
 
-    if let Some(map_summary) = binary::inspect_linker_map(&file_path) {
+    let file_size = std::fs::metadata(file_path).ok()?.len();
+    if let Some(map_summary) = binary::inspect_linker_map(file_path) {
         return Some(markdown_hover(format!(
             "### Linker Map\n\n\
              **Path:** `{}`\n\n\
@@ -58,7 +75,7 @@ pub fn create(
         )));
     }
 
-    let header = match read_header(&file_path, 64) {
+    let header = match read_header(file_path, 64) {
         Ok(header) => header,
         Err(err) => {
             return Some(markdown_hover(format!(
@@ -73,7 +90,7 @@ pub fn create(
     };
 
     let hex_dump = format_hex_dump(&header);
-    let binary_summary = binary::inspect(&file_path)
+    let binary_summary = binary::inspect(file_path)
         .ok()
         .map(|summary| format!("```text\n{summary}\n```\n\n"))
         .unwrap_or_default();
@@ -427,7 +444,12 @@ mod tests {
     fn shows_the_entire_markdown_file_in_path_hover() {
         let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
         let source_uri = Url::from_file_path(repo_root.join("main.cpp")).unwrap();
-        let hover = create("// README.md", &source_uri, Position::new(0, 4), None, &[]).unwrap();
+        let Some(Target::File(path)) =
+            resolve("// README.md", &source_uri, Position::new(0, 4), None, &[])
+        else {
+            panic!("README path did not resolve");
+        };
+        let hover = file_hover(&path).unwrap();
 
         let expected = std::fs::read_to_string(repo_root.join("README.md")).unwrap();
         assert_eq!(
