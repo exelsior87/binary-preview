@@ -23,13 +23,7 @@ pub(super) fn inspect(
     header: &[u8],
     info: &ElfInfo,
 ) -> Option<String> {
-    let map = match File::open(path.with_extension("map")) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound && path.file_stem()? == "zephyr" => {
-            File::open(path.with_file_name("zephyr_final.map"))
-        }
-        result => result,
-    }
-    .ok()?;
+    let map = File::open(path.with_extension("map")).ok()?;
     let regions = read_regions(BufReader::new(map)).ok()?;
     let ranges = read_load_ranges(elf, file_len, header, info).ok()?;
     if regions.is_empty() || ranges.is_empty() {
@@ -53,18 +47,8 @@ pub(in crate::binary) fn inspect_map(path: &Path) -> Option<String> {
 }
 
 fn companion_usage(map_path: &Path, regions: &[MemoryRegion]) -> Option<String> {
-    let mut elf_path = map_path.with_extension("elf");
-    let mut elf = match File::open(&elf_path) {
-        Err(error)
-            if error.kind() == io::ErrorKind::NotFound
-                && map_path.file_stem()? == "zephyr_final" =>
-        {
-            elf_path.set_file_name("zephyr.elf");
-            File::open(&elf_path)
-        }
-        result => result,
-    }
-    .ok()?;
+    let elf_path = map_path.with_extension("elf");
+    let mut elf = File::open(&elf_path).ok()?;
 
     let file_len = elf.metadata().ok()?.len();
     let (header, info) = read_header(&mut elf).ok()?;
