@@ -11,11 +11,20 @@ in C, C++, Rust, and Python source files.
 - Decimal floating-point and scientific notation
 - Binary file paths in quoted and unquoted source text
 - PE, ELF, Mach-O, Universal Mach-O, and archive summaries
+- Firmware memory usage by region for ARM ELF32 with a GNU linker map
 - File size and a hex dump of the first 64 bytes
 
 Hover over a supported numeric literal or a binary file path to see its
 analysis. Relative paths are checked from the source file's directory first,
 then from its workspace folder.
+
+## Firmware memory explorer
+
+In a supported source file, hover over a path such as `build/firmware.elf` or
+`build/firmware.map`. Place the ELF and GNU linker map in the same directory
+with the same base name to see used bytes, total capacity, free bytes, and
+utilization for each memory region. A map on its own shows region start
+addresses, capacities, and attributes.
 
 ## Language server installation
 

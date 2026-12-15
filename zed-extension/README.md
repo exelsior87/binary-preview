@@ -27,7 +27,19 @@ view can be added later if the extension API provides the necessary UI support.
 - Decimal floating-point and scientific notation
 - Binary file paths in quoted and unquoted source text
 - PE, ELF, Mach-O, Universal Mach-O, and archive summaries
+- Firmware memory usage by region for ARM ELF32 with a GNU linker map
 - File size and a hex dump of the first 64 bytes
+
+Relative paths are checked from the source file's directory first, then from
+the Zed worktree, and finally from the LSP workspace folder.
+
+## Firmware memory explorer
+
+In a supported source file, hover over a path such as `build/firmware.elf` or
+`build/firmware.map`. Place the ELF and GNU linker map in the same directory
+with the same base name to see used bytes, total capacity, free bytes, and
+utilization for each memory region. A map on its own shows region start
+addresses, capacities, and attributes.
 
 ## Language server installation
 
@@ -51,7 +63,7 @@ cargo build --manifest-path binary-preview-lsp/Cargo.toml
 Build the Zed extension:
 
 ```sh
-cargo build --manifest-path zed-extension/Cargo.toml
+cargo build --manifest-path zed-extension/Cargo.toml --target wasm32-wasip2
 ```
 
 Put the locally built `binary-preview-lsp` executable on `PATH` to make the

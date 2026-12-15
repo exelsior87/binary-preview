@@ -13,7 +13,34 @@ source code.
 - Decimal floating-point and scientific notation
 - Binary file paths in quoted and unquoted source text
 - PE, ELF, Mach-O, Universal Mach-O, and archive summaries
+- Firmware memory usage by region for ARM ELF32 with a GNU linker map
 - File size and a hex dump of the first 64 bytes
+
+Relative paths are checked from the source file's directory first, then from
+the Zed worktree when available, and finally from the LSP workspace folder.
+
+## Firmware memory explorer
+
+Place an ARM ELF32 file and its GNU linker map in the same directory with the
+same base name. For example, add these paths to a supported source file and
+hover over either one.
+
+```cpp
+// build/firmware.elf
+// build/firmware.map
+```
+
+- **ELF hover** shows the ELF header summary, memory usage by region, and the
+  first 64 header bytes in that order. If the matching map is unavailable, the
+  hover shows the ELF summary and header bytes.
+- **MAP hover** shows memory usage when a matching ARM ELF32 file is available.
+  With the map alone, it shows each region's start address, capacity, and
+  attributes.
+
+The usage table shows used bytes, total capacity, free bytes, and utilization
+for each region. It uses the map's `Memory Configuration` section for region
+boundaries and the ELF's `PT_LOAD` segments to count bytes occupied at load
+and run time. Overlapping ranges within a region count once.
 
 ## Editor support
 
