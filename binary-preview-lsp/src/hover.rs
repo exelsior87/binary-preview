@@ -24,21 +24,41 @@ pub fn create(
 
     let raw_path = extract_path(line, byte_idx)?;
     let source_path = uri.to_file_path().ok()?;
-    let binary_path = resolve_path(&source_path, raw_path, zed_worktree_root, workspace_roots)?;
+    let file_path = resolve_path(&source_path, raw_path, zed_worktree_root, workspace_roots)?;
 
-    let file_size = std::fs::metadata(&binary_path).ok()?.len();
-    if let Some(map_summary) = binary::inspect_linker_map(&binary_path) {
+    let file_size = std::fs::metadata(&file_path).ok()?.len();
+    if file_path
+        .extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("md"))
+    {
+        let content = match std::fs::read_to_string(&file_path) {
+            Ok(text) if text.trim_start_matches('\u{feff}').trim().is_empty() => {
+                "_Empty Markdown file._".to_owned()
+            }
+            Ok(mut text) => {
+                if text.starts_with('\u{feff}') {
+                    text.drain(..'\u{feff}'.len_utf8());
+                }
+                text
+            }
+            Err(err) => format!("Failed to read Markdown file: {err}"),
+        };
+        return Some(markdown_hover(content));
+    }
+
+    if let Some(map_summary) = binary::inspect_linker_map(&file_path) {
         return Some(markdown_hover(format!(
             "### Linker Map\n\n\
              **Path:** `{}`\n\n\
              **Size:** `{}` bytes\n\n\
              ```text\n{map_summary}\n```",
-            binary_path.display(),
+            file_path.display(),
             file_size,
         )));
     }
 
-    let header = match read_header(&binary_path, 64) {
+    let header = match read_header(&file_path, 64) {
         Ok(header) => header,
         Err(err) => {
             return Some(markdown_hover(format!(
@@ -46,14 +66,14 @@ pub fn create(
                  **Path:** `{}`\n\n\
                  Failed to read file: \n\n\
                  `{}`",
-                binary_path.display(),
+                file_path.display(),
                 err
             )));
         }
     };
 
     let hex_dump = format_hex_dump(&header);
-    let binary_summary = binary::inspect(&binary_path)
+    let binary_summary = binary::inspect(&file_path)
         .ok()
         .map(|summary| format!("```text\n{summary}\n```\n\n"))
         .unwrap_or_default();
@@ -66,7 +86,7 @@ pub fn create(
          ```text\n\
          {}\
          ```",
-        binary_path.display(),
+        file_path.display(),
         file_size,
         binary_summary,
         header.len(),
@@ -402,6 +422,22 @@ fn format_hex_dump(data: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shows_the_entire_markdown_file_in_path_hover() {
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let source_uri = Url::from_file_path(repo_root.join("main.cpp")).unwrap();
+        let hover = create("// README.md", &source_uri, Position::new(0, 4), None, &[]).unwrap();
+
+        let expected = std::fs::read_to_string(repo_root.join("README.md")).unwrap();
+        assert_eq!(
+            hover.contents,
+            HoverContents::Markup(MarkupContent {
+                kind: MarkupKind::Markdown,
+                value: expected,
+            })
+        );
+    }
 
     #[test]
     fn formats_integer_literals_in_all_bases() {
