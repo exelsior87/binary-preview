@@ -166,10 +166,16 @@ impl zed::Extension for BinaryPreviewExtension {
             &zed::LanguageServerInstallationStatus::None,
         );
 
+        let mut env = worktree.shell_env();
+        env.push((
+            "BINARY_PREVIEW_ZED_WORKTREE_ROOT".into(),
+            worktree.root_path(),
+        ));
+
         Ok(zed::Command {
             command,
             args: vec![],
-            env: worktree.shell_env(),
+            env,
         })
     }
 }
