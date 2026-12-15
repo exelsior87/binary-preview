@@ -1,18 +1,39 @@
 use std::fs::File;
 use std::io::{self, Read};
+use std::path::Path;
 
 use super::{invalid_data, Endian};
 
-pub(super) fn inspect(file: &mut File) -> io::Result<String> {
+mod memory;
+
+pub(super) use memory::inspect_map;
+
+const EM_ARM: u16 = 0x0028;
+
+pub(super) fn inspect(file: &mut File, path: &Path, file_len: u64) -> io::Result<String> {
+    let (header, info) = read_header(file)?;
+    let mut summary = info.format_summary();
+    if info.supports_memory_usage() {
+        if let Some(memory) = memory::inspect(file, path, file_len, &header, &info) {
+            summary.push_str("\n\n");
+            summary.push_str(&memory);
+        }
+    }
+    Ok(summary)
+}
+
+fn read_header(file: &mut File) -> io::Result<([u8; 64], ElfInfo)> {
     let mut header = [0u8; 64];
     let read = file.read(&mut header)?;
-    Ok(parse_header(&header[..read])?.format_summary())
+    let info = parse_header(&header[..read])?;
+    Ok((header, info))
 }
 
 pub(super) struct ElfInfo {
     format: &'static str,
     file_type: String,
     pub(super) architecture: String,
+    machine: u16,
     endian: Endian,
     os_abi: String,
     entry_point: u64,
@@ -22,6 +43,10 @@ pub(super) struct ElfInfo {
 }
 
 impl ElfInfo {
+    fn supports_memory_usage(&self) -> bool {
+        !self.is_64_bit && self.machine == EM_ARM && self.program_headers != 0
+    }
+
     fn format_summary(&self) -> String {
         let width = if self.is_64_bit { 16 } else { 8 };
         format!(
@@ -78,10 +103,12 @@ pub(super) fn parse_header(header: &[u8]) -> io::Result<ElfInfo> {
         )
     };
 
+    let machine = endian.u16(&header[18..20]);
     Ok(ElfInfo {
         format,
         file_type: type_name(endian.u16(&header[16..18])),
-        architecture: machine_name(endian.u16(&header[18..20])),
+        architecture: machine_name(machine),
+        machine,
         endian,
         os_abi: os_abi_name(header[7]),
         entry_point,
@@ -108,7 +135,7 @@ fn machine_name(machine: u16) -> String {
         0x0008 => "MIPS".into(),
         0x0014 => "PowerPC".into(),
         0x0015 => "PowerPC64".into(),
-        0x0028 => "ARM".into(),
+        EM_ARM => "ARM".into(),
         0x003e => "x86-64".into(),
         0x00b7 => "ARM64".into(),
         0x00f3 => "RISC-V".into(),

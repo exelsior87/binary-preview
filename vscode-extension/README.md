@@ -14,7 +14,8 @@ in C, C++, Rust, and Python source files.
 - File size and a hex dump of the first 64 bytes
 
 Hover over a supported numeric literal or a binary file path to see its
-analysis. File paths are resolved relative to the source file.
+analysis. Relative paths are checked from the source file's directory first,
+then from its workspace folder.
 
 ## Language server installation
 

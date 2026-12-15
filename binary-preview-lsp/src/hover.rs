@@ -6,7 +6,12 @@ use tower_lsp::lsp_types::{Hover, HoverContents, MarkupContent, MarkupKind, Posi
 
 use crate::binary;
 
-pub fn create(text: &str, uri: &Url, position: Position) -> Option<Hover> {
+pub fn create(
+    text: &str,
+    uri: &Url,
+    position: Position,
+    workspace_roots: &[PathBuf],
+) -> Option<Hover> {
     let line = text.lines().nth(position.line as usize)?;
     let byte_idx = utf16_col_to_byte_idx(line, position.character)?;
 
@@ -18,12 +23,20 @@ pub fn create(text: &str, uri: &Url, position: Position) -> Option<Hover> {
 
     let raw_path = extract_path(line, byte_idx)?;
     let source_path = uri.to_file_path().ok()?;
-    let binary_path = resolve_path(&source_path, raw_path)?;
-    if !binary_path.is_file() {
-        return None;
-    }
+    let binary_path = resolve_path(&source_path, raw_path, workspace_roots)?;
 
     let file_size = std::fs::metadata(&binary_path).ok()?.len();
+    if let Some(map_summary) = binary::inspect_linker_map(&binary_path) {
+        return Some(markdown_hover(format!(
+            "### Linker Map\n\n\
+             **Path:** `{}`\n\n\
+             **Size:** `{}` bytes\n\n\
+             ```text\n{map_summary}\n```",
+            binary_path.display(),
+            file_size,
+        )));
+    }
+
     let header = match read_header(&binary_path, 64) {
         Ok(header) => header,
         Err(err) => {
@@ -322,12 +335,27 @@ fn looks_like_path(token: &str) -> bool {
     token.contains('.') || token.contains('/') || token.contains('\\')
 }
 
-fn resolve_path(source_file: &Path, raw_path: &str) -> Option<PathBuf> {
+fn resolve_path(
+    source_file: &Path,
+    raw_path: &str,
+    workspace_roots: &[PathBuf],
+) -> Option<PathBuf> {
     let path = Path::new(raw_path);
     if path.is_absolute() {
-        return Some(path.to_path_buf());
+        return path.is_file().then(|| path.to_path_buf());
     }
-    Some(source_file.parent()?.join(path))
+
+    let source_relative = source_file.parent()?.join(path);
+    if source_relative.is_file() {
+        return Some(source_relative);
+    }
+
+    let root = workspace_roots
+        .iter()
+        .filter(|root| source_file.starts_with(root))
+        .max_by_key(|root| root.components().count())?;
+    let workspace_relative = root.join(path);
+    workspace_relative.is_file().then_some(workspace_relative)
 }
 
 fn read_header(path: &Path, size: usize) -> std::io::Result<Vec<u8>> {

@@ -7,6 +7,14 @@ mod elf;
 mod macho;
 mod pe;
 
+pub fn inspect_linker_map(path: &Path) -> Option<String> {
+    let extension = path.extension()?.to_str()?;
+    if !extension.eq_ignore_ascii_case("map") {
+        return None;
+    }
+    elf::inspect_map(path)
+}
+
 pub fn inspect(path: &Path) -> io::Result<String> {
     let mut file = File::open(path)?;
     let file_len = file.metadata()?.len();
@@ -17,7 +25,7 @@ pub fn inspect(path: &Path) -> io::Result<String> {
     if read >= 2 && &magic[..2] == b"MZ" {
         pe::inspect(&mut file)
     } else if read >= 4 && &magic[..4] == b"\x7fELF" {
-        elf::inspect(&mut file)
+        elf::inspect(&mut file, path, file_len)
     } else if read == 8 && magic == archive::MAGIC {
         archive::inspect(&mut file, file_len)
     } else if read == 8 && magic == archive::THIN_MAGIC {
