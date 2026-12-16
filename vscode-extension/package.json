@@ -2,7 +2,7 @@
   "name": "binary-preview-vscode",
   "displayName": "Binary Preview",
   "description": "Preview numeric literals and binary files from source code using hover information.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "exelsior87",
   "icon": "icon.png",
   "license": "MIT",
